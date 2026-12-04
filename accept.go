@@ -129,6 +129,11 @@ func Accept(ctx context.Context, conn net.Conn, cfg ServerConfig) (*Conn, error)
 		// Local callback failure: close; do not invent a DR reason.
 		return nil, fmt.Errorf("%w: %w", ErrHandshake, err)
 	}
+	// A decision that comes back after the context ended is not applied:
+	// no CC is written and no reference is allocated for it.
+	if err := ctxDoneErr(ctx); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrClosed, err)
+	}
 	if err := validateConnectAction(decision.Action); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrHandshake, err)
 	}

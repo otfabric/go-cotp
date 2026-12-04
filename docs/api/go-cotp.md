@@ -541,6 +541,8 @@ Close performs the TP0 T-DISCONNECT operation by closing the underlying stream.
 
 Close is safe to call more than once and from multiple goroutines, and concurrently with ReadTSDU and WriteTSDU: a blocked operation returns ErrClosed, and so does every later one. The stream is closed and the local reference released exactly once, before the first Close returns.
 
+The stream's Close is called once, on the goroutine that ends the connection: the first Close, or a ReadTSDU or WriteTSDU that aborts it, which then also holds its direction until the stream's Close returns. Concurrent Close calls wait for it, so it must not call back into the Conn, and one that blocks holds them until it returns; ReadTSDU and WriteTSDU calls that start meanwhile see the terminal state first and fail at once. If the stream's Close panics, the local reference is still released, the panic reaches that goroutine's caller, and every later call returns the terminal error.
+
 Close does not return nil. It returns ErrClosed when it ended the connection, and on every later call; when the connection had already ended for another reason (the peer went away, a protocol error, a context that ended an operation after octets had moved), it returns that first cause. Nil-receiver Close is not promised.
 
 #### func (Conn) LocalAddr
@@ -1078,12 +1080,23 @@ type ServerConfig struct {
 	//
 	// OnConnect runs on the goroutine that called Accept, after the CR was
 	// read and before the CC is written, with the context given to Accept
-	// and while that context's deadline is armed on the stream. No Conn
-	// exists yet, so it has nothing to call back into. A callback that
-	// blocks stalls that handshake only; no other connection waits for it.
-	// It is not interrupted when the context ends: the CC write that follows
-	// then fails. A panic in OnConnect is not recovered: it reaches the
-	// caller of Accept, after Accept has closed the stream.
+	// and while that context's deadline is armed on the stream. go-cotp
+	// holds no lock and no local reference while it runs, and starts no
+	// goroutine of its own: concurrent Accept calls run their OnConnect
+	// concurrently, so it must be safe for concurrent use. No Conn exists
+	// yet, so it has nothing to call back into; it may call any other
+	// function of go-cotp, Accept and Close of other connections included.
+	// A callback that blocks stalls that handshake only; no other connection
+	// waits for it. go-cotp keeps no budget of handshakes: how many run at
+	// once is the caller's accept loop's choice.
+	//
+	// Accept waits for OnConnect to return and does not interrupt it when
+	// the context ends, so nothing of it is abandoned. A decision returned
+	// after the context ended is not applied: Accept writes no CC, closes
+	// the stream and returns ErrClosed with the context's error. A panic in
+	// OnConnect is not recovered: it reaches the caller of Accept, after
+	// Accept has closed the stream. A call of runtime.Goexit closes the
+	// stream as well, and Accept does not return.
 	OnConnect   func(context.Context, ConnectIndication) (AcceptDecision, error)
 	SizeProfile SizeProfile
 	// EchoSelectors returns the CR's transport selectors in the CC

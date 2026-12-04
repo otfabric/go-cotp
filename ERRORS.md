@@ -41,7 +41,7 @@ These are returned by `Connect`, `Accept`, `ReadTSDU`, and `WriteTSDU`.
 |----------|---------------|
 | `ErrEmptyTSDU` | Zero-length TSDU was rejected (local policy) |
 | `ErrTSDUTooLarge` | TSDU exceeds `MaxTSDULength` |
-| `ErrClosed` | Local `Close` was called, or the connection was aborted after I/O (e.g. a context that ended an operation after octets had moved, joined with `context.DeadlineExceeded` / `context.Canceled`). Also returned by `ReadTSDU` and `WriteTSDU` on a zero `Conn`, which does not come from `Connect` or `Accept` |
+| `ErrClosed` | Local `Close` was called, or the connection was aborted after I/O (e.g. a context that ended an operation after octets had moved, joined with `context.DeadlineExceeded` / `context.Canceled`). `Connect` and `Accept` return it with the context's error when their context ends during the handshake, and `Accept` also when its context ended while `OnConnect` decided: that decision is not applied and no CC is sent. Also returned by `ReadTSDU` and `WriteTSDU` on a zero `Conn`, which does not come from `Connect` or `Accept` |
 | `ErrDisconnected` | The stream went away: peer EOF, TCP reset, broken pipe, EOF inside a packet, or a connection timeout reported by the operating system (`ETIMEDOUT`: keep-alive or retransmission without an answer); not a local Close |
 | `ErrConnectionRefused` | Peer sent a DR during the handshake |
 | `ErrUnexpectedTPDU` | Received a TPDU that is not legal in the current phase |

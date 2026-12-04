@@ -83,6 +83,25 @@ The matrix of otfabric/engineering `standards/lifecycle.md`, for `*Conn`, the on
 | L15 Shutdown | n/a | No graceful shutdown: a TP0 connection ends by closing the stream |
 | L16 Close racing reconnect | n/a | No reconnect |
 
+## Callback isolation matrix
+
+The rows C1 to C12 of otfabric/engineering `standards/concurrency.md` (callback regression evidence), for the application code go-cotp runs: `ServerConfig.OnConnect`, and the methods of the caller's stream (`Read`, `Write`, `Close` and the deadline setters). go-cotp starts no goroutine and runs both on the caller's goroutine. The tests are in `callback_test.go` unless another file is named.
+
+| Row | Applies | Tests, or the reason it does not apply |
+|---|---|---|
+| C1 A callback blocks indefinitely | yes, `OnConnect` | `TestLifecycle_SlowOnConnectStallsOnlyItsHandshake` (`lifecycle_test.go`: another connection is established and carries data meanwhile), `TestLeak_CallbackBlockedPeerCloses`. A blocking stream `Read` or `Write` is the operation itself and ends at its context's deadline (`TestDuplex_CancelInterruptsOnlyItsDirection`) |
+| C2 A callback re-enters the API that called it | n/a | No `Conn` exists while `OnConnect` runs, and it receives copies: it has nothing to re-enter (L9). A stream `Close` must not call back into the `Conn`, as `Conn.Close` documents |
+| C3 A callback calls another API of the library | n/a | go-cotp holds no lock while `OnConnect` runs, so no lock order can invert; another connection's calls are independent (C1's test) |
+| C4 A callback calls `Close` | the stream's `Close` | There is no `Conn` to close during `OnConnect` (L10; the context is the row, L5). A stream `Close` that blocks holds only other `Close` calls, as documented: `TestConn_BlockingStreamCloseHoldsOnlyClose` (a second `Close` returns after it; `ReadTSDU` and `WriteTSDU` fail at once) |
+| C5 Every execution reservation is occupied | n/a | go-cotp holds no execution budget: the caller's accept loop decides how many handshakes run |
+| C6 Timeouts repeat under sustained load | n/a | No goroutine, queue or reservation of go-cotp outlives a call; a handshake that times out releases its reference (`TestLifecycle_HandshakeContextEnds`) |
+| C7 A result arrives after its deadline | yes, `OnConnect` | `TestAccept_LateDecisionIsNotApplied`: a decision returned after the context was cancelled, or after its deadline passed, over a stream that ignores deadlines: no CC, no `Conn`, `ErrClosed` with the context's error, the stream closed, no reference held |
+| C8 An observer blocks or fails during a state change | n/a | No observer or event consumer |
+| C9 A store commits and then fails | n/a | No store |
+| C10 A callback panics or calls `runtime.Goexit` | yes | `TestAccept_OnConnectPanicClosesStream` and `TestAccept_OnConnectGoexitClosesStream` (stream closed, no reference held; the panic reaches the caller of `Accept`, after Goexit `Accept` does not return); `TestConn_PanickingStreamCloseReleasesReference` (the reference is released, later calls return the terminal error); `TestConn_PanickingDeadlineSetterLeavesNoLockHeld` (a read deadline setter that panics once leaves no lock held: a second `ReadTSDU` ends at its own short context, both directions carry data, `Close` returns) |
+| C11 Shutdown while a callback is abandoned | n/a | go-cotp abandons nothing: `Accept` waits for `OnConnect`, and it has no shutdown of its own; the callers' C11 covers their accept loops |
+| C12 No callback is configured | n/a | A nil `OnConnect` uses `defaultAutoAccept`; there is no optional callback on the data path |
+
 ## Coverage policy
 
 The minimum is 90% of statements of the root package. It is set in `Makefile` (`COVERAGE_MIN`) and `.github/workflows/ci.yml` (`coverage-min`). The per-package floor is 92% (`COVER_PKG_MIN`), just below the 93.3% measured when it was set. Nothing is excluded: the module has one package.
