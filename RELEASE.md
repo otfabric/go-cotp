@@ -1,5 +1,28 @@
 # go-cotp Releases
 
+## v1.4.3
+
+**Date:** 2026-12-04
+**Previous release:** v1.4.2
+
+No exported identifier is added, removed or changed. What goes on the wire is unchanged, except that `Accept` no longer sends a CC for a decision made after its context ended.
+
+### Fixed
+
+- **`Accept` does not apply an `OnConnect` decision that returns after its context ended.** It writes no CC, allocates no reference, closes the stream and returns `ErrClosed` with the context's error. Before, a decision returned after a cancellation could still send the CC and return an open `Conn`: the cancellation reaches the stream only through a callback that the end of the handshake can stop first. The documentation said the CC write would fail.
+- **A panicking deadline setter leaves no lock held.** A stream whose `SetDeadline`, `SetReadDeadline` or `SetWriteDeadline` panicked while an operation started left that direction's internal lock held, so the next operation in that direction waited without bound, its context ignored. The panic still reaches the caller unchanged, and the `Conn` stays open.
+- **A panicking stream `Close` releases the local reference.** The reference was left allocated when the stream's `Close` panicked; the panic still reaches the caller.
+
+### Documentation
+
+- `ServerConfig.OnConnect`: no lock or reference held while it runs, calls overlap across concurrent `Accept` calls, what it may call, a late decision is not applied, nothing is abandoned, panic and `runtime.Goexit` close the stream.
+- `Conn.Close`: the stream's `Close` runs once, concurrent `Close` calls wait for it, it must not call back into the `Conn`; what a panic in it does.
+- LIMITATIONS.md: a panic of a stream method reaches the caller and does not end the `Conn`.
+- TESTING.md: the callback isolation matrix (C1 to C12) with its tests.
+- otfabric/engineering policy 1.9 (was 1.6); the policy checker v1.9.0.
+
+---
+
 ## v1.4.2
 
 **Date:** 2026-11-15

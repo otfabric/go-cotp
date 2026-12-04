@@ -173,6 +173,16 @@ func (c *Conn) RemoteAddr() net.Addr {
 // ErrClosed, and so does every later one. The stream is closed and the local
 // reference released exactly once, before the first Close returns.
 //
+// The stream's Close is called once, on the goroutine that ends the
+// connection: the first Close, or a ReadTSDU or WriteTSDU that aborts it,
+// which then also holds its direction until the stream's Close returns.
+// Concurrent Close calls wait for it, so it must not call back into the
+// Conn, and one that blocks holds them until it returns; ReadTSDU and
+// WriteTSDU calls that start meanwhile see the terminal state first and
+// fail at once. If the stream's Close panics, the local reference is still
+// released, the panic reaches that goroutine's caller, and every later call
+// returns the terminal error.
+//
 // Close does not return nil. It returns ErrClosed when it ended the
 // connection, and on every later call; when the connection had already ended
 // for another reason (the peer went away, a protocol error, a context that
@@ -196,10 +206,12 @@ func (c *Conn) finish(kind terminalKind, err error) error {
 		} else {
 			c.state.Store(uint32(stateAborted))
 		}
+		// The stream's Close is the caller's code: when it panics, the
+		// reference is still released and the panic reaches the caller.
+		defer c.releaseRef()
 		if c.raw != nil {
 			_ = c.raw.Close()
 		}
-		c.releaseRef()
 		if kind == terminalClosed {
 			c.state.Store(uint32(stateClosed))
 		}

@@ -49,14 +49,20 @@ func (d *directionDeadline) arm(ctx context.Context) (disarm func(), err error) 
 	if err := ctx.Err(); err != nil {
 		return func() {}, err
 	}
-	d.mu.Lock()
-	d.gen++
-	g := d.gen
-	d.active = g
-	if dl, ok := ctx.Deadline(); ok {
-		_ = d.set(dl)
-	}
-	d.mu.Unlock()
+	// mu is released by a defer, so a setter that panics leaves no lock
+	// held: the panic reaches the caller of the operation unchanged, and
+	// the next operation arms the direction afresh. The cancellation
+	// callback is registered after mu is released, as before.
+	g := func() uint64 {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.gen++
+		d.active = d.gen
+		if dl, ok := ctx.Deadline(); ok {
+			_ = d.set(dl)
+		}
+		return d.gen
+	}()
 
 	stop := func() bool { return true }
 	if ctx.Done() != nil {
