@@ -155,6 +155,21 @@ func copyBytes(b []byte) []byte {
 	return out
 }
 
+// closeOnFailure returns a function that closes conn once, unless *success
+// is true when it runs. Connect and Accept call it before the handshake's
+// deadline is cleared and again on return, for the exits before the deadline
+// is armed.
+func closeOnFailure(conn interface{ Close() error }, success *bool) func() {
+	closed := false
+	return func() {
+		if *success || closed {
+			return
+		}
+		closed = true
+		closeConn(conn)
+	}
+}
+
 func closeConn(conn interface{ Close() error }) {
 	if conn != nil {
 		_ = conn.Close()
