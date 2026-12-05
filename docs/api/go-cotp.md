@@ -519,7 +519,7 @@ func Accept(ctx context.Context, conn net.Conn, cfg ServerConfig) (*Conn, error)
 
 Accept performs the responding TP0/ITOT handshake on conn.
 
-Ownership of conn transfers immediately. On any error, conn is closed and must not be used further. On success, the returned Conn owns the stream.
+Ownership of conn transfers immediately. On any error, conn is closed and must not be used further; when the handshake failed after its deadline was set, conn is closed before that deadline is cleared, so ctx's deadline, or the past deadline of a cancelled ctx, also bounds a Close that waits for the peer (a crypto/tls close\_notify). On success, the returned Conn owns the stream.
 
 #### func Connect
 
@@ -529,7 +529,7 @@ func Connect(ctx context.Context, conn net.Conn, cfg ClientConfig) (*Conn, error
 
 Connect performs the initiating TP0/ITOT handshake on conn.
 
-Ownership of conn transfers immediately. On any error, conn is closed and must not be used further. On success, the returned Conn owns the stream.
+Ownership of conn transfers immediately. On any error, conn is closed and must not be used further; when the handshake failed after its deadline was set, conn is closed before that deadline is cleared, so ctx's deadline, or the past deadline of a cancelled ctx, also bounds a Close that waits for the peer (a crypto/tls close\_notify). On success, the returned Conn owns the stream.
 
 #### func (Conn) Close
 

@@ -1,5 +1,26 @@
 # go-cotp Releases
 
+## v1.4.4
+
+**Date:** 2026-12-05
+**Previous release:** v1.4.3
+
+No exported identifier is added, removed or changed. What goes on the wire is unchanged.
+
+### Fixed
+
+- **A failed `Connect` or `Accept` closes the stream before it clears the handshake's deadline.** The stream is closed while the context's deadline, or the past deadline of a cancelled context, is still set on it, and the deadline is cleared afterwards. A `Close` that flushes to the peer and honours deadlines (a `crypto/tls` connection sending its close_notify) therefore returns by the handshake's deadline, or at once after a cancellation. Before, the deadline was cleared first, and such a `Close` waited for a peer that does not read without a bound, holding the caller of `Connect` or `Accept`. `Connect` releases its local reference before the stream's `Close`, as before.
+
+### Documentation
+
+- The doc comments of `Connect` and `Accept` (docs/api regenerated); TESTING.md, row L5.
+
+### Tests
+
+- `handshake_close_test.go` (synctest): `TestHandshake_FailedHandshakeClosesUnderItsDeadline`: `Accept` and `Connect` that receive an unexpected TPDU, or whose context is cancelled, over a stream whose `Close` waits until the deadline set on it (an hour without one): `Close` is called once, with the context's deadline or a past one, the call returns within the context's deadline, and no reference is held. It fails on v1.4.3, where `Close` is called with no deadline and returns after an hour.
+
+---
+
 ## v1.4.3
 
 **Date:** 2026-12-04

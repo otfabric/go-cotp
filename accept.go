@@ -21,7 +21,11 @@ const (
 // Accept performs the responding TP0/ITOT handshake on conn.
 //
 // Ownership of conn transfers immediately. On any error, conn is closed and
-// must not be used further. On success, the returned Conn owns the stream.
+// must not be used further; when the handshake failed after its deadline was
+// set, conn is closed before that deadline is cleared, so ctx's deadline, or
+// the past deadline of a cancelled ctx, also bounds a Close that waits for the
+// peer (a crypto/tls close_notify). On success, the returned Conn owns the
+// stream.
 func Accept(ctx context.Context, conn net.Conn, cfg ServerConfig) (*Conn, error) {
 	if conn == nil {
 		return nil, fmt.Errorf("%w: nil conn", ErrInvalidConfig)
@@ -31,11 +35,8 @@ func Accept(ctx context.Context, conn net.Conn, cfg ServerConfig) (*Conn, error)
 	}
 
 	success := false
-	defer func() {
-		if !success {
-			closeConn(conn)
-		}
-	}()
+	closeFailed := closeOnFailure(conn, &success)
+	defer closeFailed()
 
 	maxTPDU, maxTSDU, err := cfg.preflight()
 	if err != nil {
@@ -59,7 +60,13 @@ func Accept(ctx context.Context, conn net.Conn, cfg ServerConfig) (*Conn, error)
 	if err != nil {
 		return nil, err
 	}
-	defer disarm()
+	// A failed handshake closes conn before the handshake's deadline is
+	// cleared, so that deadline, or the past deadline of a cancelled
+	// context, also bounds a Close that flushes to the peer.
+	defer func() {
+		defer disarm()
+		closeFailed()
+	}()
 
 	payload, err := reader.ReadPacket()
 	if err != nil {
