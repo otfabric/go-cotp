@@ -102,6 +102,8 @@ The rows C1 to C12 of otfabric/engineering `standards/concurrency.md` (callback 
 | C11 Shutdown while a callback is abandoned | n/a | go-cotp abandons nothing: `Accept` waits for `OnConnect`, and it has no shutdown of its own; the callers' C11 covers their accept loops |
 | C12 No callback is configured | n/a | A nil `OnConnect` uses `defaultAutoAccept`; there is no optional callback on the data path |
 
+Security-event capacity (OBS-R03, policy 1.11) has no mechanism to test: go-cotp has no logger, metrics hook, observer or event queue. The one fact it reports, the decision of `OnConnect`, is the result of `Accept` on the caller's goroutine, so nothing queues or drops it.
+
 ## Coverage policy
 
 The minimum is 90% of statements of the root package. It is set in `Makefile` (`COVERAGE_MIN`) and `.github/workflows/ci.yml` (`coverage-min`). The per-package floor is 92% (`COVER_PKG_MIN`), just below the 93.3% measured when it was set. Nothing is excluded: the module has one package.

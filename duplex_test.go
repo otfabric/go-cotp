@@ -523,10 +523,7 @@ func openChaosPair(t *testing.T, seed int64, resetAt int64) (client, server *Con
 	}()
 	client, err := Connect(context.Background(), cc, ClientConfig{MaxTPDULength: 128})
 	if aerr := <-errCh; err != nil || aerr != nil {
-		if resetAt > 0 {
-			t.Skipf("reset during handshake (seed %d)", seed)
-		}
-		t.Fatalf("handshake: %v / %v", err, aerr)
+		t.Fatalf("handshake (seed %d): %v / %v", seed, err, aerr)
 	}
 	t.Cleanup(func() {
 		_ = client.Close()
@@ -659,7 +656,7 @@ func FuzzSegmentedRoundTrip(f *testing.F) {
 	f.Add(bytes.Repeat([]byte{0xAA}, 700), int64(7), uint8(1))
 	f.Fuzz(func(t *testing.T, tsdu []byte, seed int64, maxChunk uint8) {
 		if len(tsdu) == 0 || len(tsdu) > 4096 {
-			t.Skip()
+			return
 		}
 		c1, c2 := net.Pipe()
 		mc := int(maxChunk%32) + 1
@@ -674,7 +671,7 @@ func FuzzSegmentedRoundTrip(f *testing.F) {
 		}()
 		cli, err := Connect(context.Background(), cc, ClientConfig{MaxTPDULength: 128})
 		if aerr := <-errCh; err != nil || aerr != nil {
-			t.Fatalf("handshake: %v / %v", err, aerr)
+			t.Fatalf("handshake (seed %d): %v / %v", seed, err, aerr)
 		}
 		defer func() { _ = cli.Close(); _ = srv.Close() }()
 		reads := goRead(srv, context.Background())
