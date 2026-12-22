@@ -36,7 +36,7 @@ func FuzzAppendMinimalDT(f *testing.F) {
 	f.Add(bytes.Repeat([]byte{7}, 300), false)
 	f.Fuzz(func(t *testing.T, chunk []byte, eot bool) {
 		if len(chunk) == 0 || len(chunk) > maxSegmentPayload(65531) {
-			t.Skip()
+			return
 		}
 		var c Conn
 		if got, want := c.appendMinimalDT(chunk, eot), refMinimalDT(t, chunk, eot); !bytes.Equal(got, want) {
