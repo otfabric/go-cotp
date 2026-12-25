@@ -9,6 +9,8 @@
 
 TP0 (Class 0) COTP transport service for Go over RFC 1006 TPKT, plus a full X.224 TPDU codec.
 
+New to COTP? Start with [PROTOCOL.md](PROTOCOL.md).
+
 This library is part of the **otfabric** OT protocol stack. It sits above [go-tpkt](https://github.com/otfabric/go-tpkt) and below application protocols such as [go-s7comm](https://github.com/otfabric/go-s7comm) and [go-mms](https://github.com/otfabric/go-mms).
 
 **Today:** a TP0 service API (`Connect` / `Accept` / `ReadTSDU` / `WriteTSDU` / `Close`) with CR/CC negotiation, selectors, segmentation/reassembly, and open-state protocol enforcement — plus the low-level TPDU codec. **Not** a complete X.214/X.224 engine (no TP2, expedited data service, or full RFC 2126). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TP0_API_DESIGN.md](docs/TP0_API_DESIGN.md), and [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
@@ -190,6 +192,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the ownership matrix.
 
 ## Documentation
 
+- [PROTOCOL.md](PROTOCOL.md) — COTP explained for newcomers.
 - [API.md](API.md) — Public API reference: functions, structs, constants, and errors.
 - [ERRORS.md](ERRORS.md) — Error taxonomy: sentinel values, typed errors, and usage patterns.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — How the package is built: layers, lifecycle, concurrency.
